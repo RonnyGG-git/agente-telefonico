@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Conversaciones — Agente telefónico{% endblock %}
+{% block content %}
+<div class="page-header"><span class="eyebrow">Historial</span><h1>Conversaciones</h1><p>Cada llamada, chat de WhatsApp o prueba del simulador, con su transcripción completa.</p></div>
+<section class="card">
+  <table>
+    <thead><tr><th>Fecha</th><th>Canal</th><th>Cliente</th><th>Estado</th><th>Resultado</th></tr></thead>
+    <tbody>
+    {% for l in llamadas %}
+      <tr><td><a href="{% url 'panel:llamada' l.pk %}">{{ l.creado_en|date:"d M H:i" }}</a></td><td>{{ l.get_canal_display }}</td><td>{{ l.nombre_cliente|default:l.telefono_origen|default:"—" }}</td><td>{{ l.get_estado_display }}</td><td>{% if l.orden_id %}Pedido #{{ l.orden_id }}{% elif l.reserva_id %}Reserva {{ l.reserva.codigo }}{% else %}—{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="5" class="vacio">Sin conversaciones todavía.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

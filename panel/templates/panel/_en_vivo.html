@@ -1,0 +1,62 @@
+<div class="grid grid-4">
+  <div class="card"><div class="kpi">{{ kpis.llamadas_hoy }}</div><div class="kpi-label">Conversaciones hoy</div></div>
+  <div class="card"><div class="kpi">{{ kpis.activas }}</div><div class="kpi-label">En curso ahora</div></div>
+  <div class="card"><div class="kpi">{{ kpis.pedidos_hoy }}</div><div class="kpi-label">Pedidos hoy</div></div>
+  <div class="card"><div class="kpi">{{ kpis.reservas_hoy }}</div><div class="kpi-label">Reservas hoy</div></div>
+</div>
+
+<section class="card mt-16">
+  <h3 class="card-title">Pedidos registrados por el agente</h3>
+  <table>
+    <thead><tr><th>#</th><th>Cliente</th><th>Platillos</th><th>Modalidad</th><th>Total</th><th>Estado</th><th></th></tr></thead>
+    <tbody>
+    {% for o in ordenes %}
+      <tr data-id="o{{ o.pk }}-{{ o.estado }}">
+        <td class="mono">#{{ o.pk }}</td>
+        <td>{{ o.cliente.nombre|default:"—" }}{% if o.cliente.telefono %}<div class="subtle mono">{{ o.cliente.telefono }}</div>{% endif %}</td>
+        <td>{% for d in o.detalles.all %}{{ d.cantidad }} × {{ d.producto.nombre }}<br>{% endfor %}</td>
+        <td>{{ o.get_tipo_consumo_display }}{% if o.domicilio_agente %}<div class="subtle">{{ o.domicilio_agente.direccion }}</div><div class="subtle">Código de entrega: <span class="mono">{{ o.domicilio_agente.codigo_entrega }}</span></div>{% endif %}</td>
+        <td class="mono">${{ o.total|floatformat:"0g" }}</td>
+        <td><span class="badge {% if o.estado == 'POR_CONFIRMAR' %}badge-accent{% elif o.estado == 'ENTREGADA' %}badge-ok{% else %}badge-info{% endif %}">{{ o.get_estado_display }}</span></td>
+        <td>{% if o.siguiente %}<form method="post" action="{% url 'panel:avanzar_orden' o.pk %}">{% csrf_token %}<button class="btn btn-ghost btn-sm">{{ o.siguiente.1 }}</button></form>{% endif %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="vacio">Todavía no hay pedidos. Abre el <a href="{% url 'agente_telefonico:simulador' %}">simulador</a> y haz una llamada.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<div class="grid grid-2 mt-16">
+  <section class="card">
+    <h3 class="card-title">Reservas</h3>
+    <table>
+      <thead><tr><th>Código</th><th>Nombre</th><th>Fecha</th><th>Personas</th><th>Mesa</th></tr></thead>
+      <tbody>
+      {% for r in reservas %}
+        <tr data-id="r{{ r.pk }}"><td class="mono">{{ r.codigo }}</td><td>{{ r.nombre }}</td><td>{{ r.fecha_hora|date:"d M H:i" }}</td><td>{{ r.num_personas }}</td><td>{{ r.mesa.numero }}</td></tr>
+      {% empty %}
+        <tr><td colspan="5" class="vacio">Sin reservas por teléfono.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section class="card">
+    <h3 class="card-title">Últimas conversaciones</h3>
+    <table>
+      <thead><tr><th>Canal</th><th>Cliente</th><th>Estado</th><th>Resultado</th></tr></thead>
+      <tbody>
+      {% for l in llamadas %}
+        <tr data-id="l{{ l.pk }}-{{ l.estado }}">
+          <td><a href="{% url 'panel:llamada' l.pk %}">{{ l.get_canal_display }}</a><div class="subtle">{{ l.creado_en|date:"H:i" }}</div></td>
+          <td>{{ l.nombre_cliente|default:l.telefono_origen|default:"—" }}</td>
+          <td><span class="badge {% if l.estado == 'ACTIVA' %}badge-accent{% endif %}">{{ l.get_estado_display }}</span><div class="subtle">{{ l.get_fase_display }}</div></td>
+          <td>{% if l.orden_id %}Pedido #{{ l.orden_id }}{% elif l.reserva_id %}Reserva {{ l.reserva.codigo }}{% else %}—{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="vacio">Sin conversaciones.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Menú — Agente telefónico{% endblock %}
+{% block content %}
+<div class="page-header">
+  <span class="eyebrow">Lo que el agente puede vender</span>
+  <h1>Menú</h1>
+  <p>El agente busca en esta lista lo que dice el cliente, aunque lo diga con errores. Los precios siempre salen de aquí, nunca de lo que diga el cliente.</p>
+</div>
+<section class="card">
+  <table>
+    <thead><tr><th>Categoría</th><th>Platillo</th><th>Descripción</th><th>Precio</th><th>Disponible</th></tr></thead>
+    <tbody>
+    {% for p in productos %}
+      <tr><td class="subtle">{{ p.categoria.nombre }}</td><td>{{ p.nombre }}</td><td class="subtle">{{ p.descripcion }}</td><td class="mono">${{ p.precio|floatformat:"0g" }}</td><td>{% if p.disponible %}<span class="badge badge-ok">Sí</span>{% else %}<span class="badge">No</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

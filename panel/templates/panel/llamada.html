@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Conversación — Agente telefónico{% endblock %}
+{% block extra_head %}<style>
+  .chat { display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: 78%; padding: 10px 14px; border-radius: var(--radius); }
+  .msg.AGENTE { align-self: flex-start; background: var(--surface-2); border: 1px solid var(--line-strong); }
+  .msg.CLIENTE { align-self: flex-end; background: var(--accent-soft); border: 1px solid var(--accent-line); }
+  .msg small { display: block; color: var(--muted); font-size: 11px; margin-bottom: 2px; }
+</style>{% endblock %}
+{% block content %}
+<div class="page-header">
+  <span class="eyebrow">{{ llamada.get_canal_display }} · {{ llamada.creado_en|date:"d M Y H:i" }}</span>
+  <h1>{{ llamada.nombre_cliente|default:"Conversación" }}</h1>
+  <p>{{ llamada.get_estado_display }} · {{ llamada.get_fase_display }}{% if llamada.orden_id %} · Pedido #{{ llamada.orden_id }}{% endif %}{% if llamada.reserva_id %} · Reserva {{ llamada.reserva.codigo }}{% endif %}</p>
+</div>
+<section class="card chat">
+  {% for t in turnos %}<div class="msg {{ t.rol }}"><small>{{ t.get_rol_display }} · {{ t.creado_en|date:"H:i:s" }}</small>{{ t.texto }}</div>{% empty %}<p class="vacio">Sin turnos.</p>{% endfor %}
+</section>
+{% endblock %}

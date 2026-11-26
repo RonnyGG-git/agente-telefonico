@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Panel en vivo — Agente telefónico{% endblock %}
+{% block content %}
+<div class="page-header">
+  <span class="eyebrow">La Brasa Criolla</span>
+  <h1>Panel en vivo</h1>
+  <p>Lo que el agente registra por teléfono, WhatsApp o el simulador aparece aquí en segundos: pedidos, domicilios, reservas y conversaciones.</p>
+</div>
+<div id="en-vivo">{% include "panel/_en_vivo.html" %}</div>
+<script>
+  (function () {
+    const caja = document.getElementById("en-vivo");
+    const vistos = () => new Set([...caja.querySelectorAll("[data-id]")].map(e => e.dataset.id));
+    let antes = vistos();
+    async function refrescar() {
+      try {
+        const r = await fetch("{% url 'panel:en_vivo' %}");
+        if (r.ok) {
+          caja.innerHTML = await r.text();
+          caja.querySelectorAll("[data-id]").forEach(e => { if (!antes.has(e.dataset.id)) e.classList.add("nuevo"); });
+          antes = vistos();
+        }
+      } catch (e) {}
+      setTimeout(refrescar, 3000);
+    }
+    setTimeout(refrescar, 3000);
+  })();
+</script>
+{% endblock %}

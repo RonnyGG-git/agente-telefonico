@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Entrar — Agente telefónico{% endblock %}
+{% block content %}
+<div class="card" style="max-width: 380px; margin: 60px auto;">
+  <span class="eyebrow">Agente telefónico</span>
+  <h1 style="margin: 4px 0 16px; font-size: 22px;">Entrar al panel</h1>
+  <form method="post" class="form-fields">
+    {% csrf_token %}
+    {% if form.errors %}<p style="color: var(--danger); margin: 0;">Correo o contraseña incorrectos.</p>{% endif %}
+    <div class="field"><label for="id_username">Correo</label><input id="id_username" name="username" type="email" required autofocus></div>
+    <div class="field"><label for="id_password">Contraseña</label><input id="id_password" name="password" type="password" required></div>
+    <button class="btn btn-primary" type="submit">Entrar</button>
+    <p class="subtle" style="margin: 0;">Demo: admin@demo.co / Demo12345</p>
+  </form>
+</div>
+{% endblock %}
