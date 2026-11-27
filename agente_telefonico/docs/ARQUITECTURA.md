@@ -1,7 +1,8 @@
 # Agente telefónico — Arquitectura
 
-Estado: **fases 1 a 5 implementadas en código**. El agente registra pedidos, domicilios y reservas por WhatsApp y por llamada con Twilio.
-Pendiente: aviso en vivo a cocina (6), panel de monitoreo (7), despliegue 24/7 (8).
+Estado (2026-11-27): programa propio, separado de Smart Bite, **desplegado 24/7 en Render** (`https://agente-telefonico.onrender.com`).
+Registra pedidos, domicilios y reservas desde el simulador web; el código de WhatsApp y llamadas con Twilio existe pero no está conectado.
+Tiene dos cerebros: **Claude Haiku 5.5** (si hay `ANTHROPIC_API_KEY`) y el **agente de reglas** como respaldo.
 
 ## Canales (fase 5)
 
@@ -26,7 +27,9 @@ El número que recibe (`To`) debe existir en **Líneas telefónicas** del admin;
 |---|---|---|
 | Pedido sin mesa | `Orden.mesa` pasa a opcional y se añade `Orden.sucursal` | Un pedido telefónico no tiene mesa; el filtro multi-restaurante pasa a `sucursal__restaurante` |
 | Origen | `Orden.ORIGEN_TELEFONO = "AGENTE_TELEFONICO"` | Distinguir el canal en cocina, caja y reportes |
-| IA | Intérprete local determinista (`interprete.py`, `rapidfuzz`) | El usuario pidió no usar API key. Sin costo y sin red |
+| IA | Claude Haiku 5.5 por la Messages API (`agente_ia.py`) con el intérprete de reglas (`interprete.py`, `rapidfuzz`) como respaldo | Al principio se pidió no usar API key; el 2026-11-27 se agregó Claude para el video, sin perder el modo sin costo |
+| Llamada a la API | Loop manual con `client.messages.create`, no el Tool Runner | La llamada queda visible en el código (es lo que muestra el video) y no depende de una función beta |
+| Historial de Claude | `Llamada.mensajes_ia` (JSON en la base) | Conversación persistente: sobrevive a reinicios y a varios workers |
 | Borrador | Se guarda en `Llamada` (base de datos), no en memoria | Sobrevive a reintentos y a varios workers de gunicorn |
 | Idempotencia | `Llamada.identificador` único + `Llamada.orden` OneToOne con `select_for_update` | Un webhook repetido devuelve el mismo pedido |
 | Impuestos | No existen en Smart Bite: el total es Σ cantidad × `Producto.precio` | No se inventan reglas comerciales |
@@ -57,6 +60,31 @@ Agente.procesar(texto)  (un turno por cada frase reconocida)
 ```
 
 Las intenciones globales (pedir un operador, cancelar, consultar el estado, silencio) se atienden en cualquier fase.
+
+## Modo IA (`agente_ia.py`)
+
+`crear_agente(llamada)` devuelve `AgenteIA` si hay `ANTHROPIC_API_KEY` y `Agente` (reglas) si no. Las vistas del simulador y de Twilio usan siempre `crear_agente`.
+
+```text
+AgenteIA._responder(texto)
+   │  mensajes = Llamada.mensajes_ia + {"role": "user", "content": texto}
+   ▼
+client.messages.create(model, system=SYSTEM_PROMPT, tools=HERRAMIENTAS, messages, output_config={effort})
+   │
+   ├─ stop_reason = "tool_use" ─► AgenteIA.ejecutar(nombre, datos) → h_<nombre>() → Herramientas (BD)
+   │                               └─ tool_result ─► otra llamada a la API (máx. 6 por turno)
+   ├─ stop_reason = "end_turn" ─► el texto es la respuesta al cliente
+   └─ error de la API / "refusal" ─► Agente._responder(texto)  (agente de reglas)
+   │
+   ▼
+Llamada.mensajes_ia = historial completo (incluye tool_use y tool_result)
+```
+
+- **`SYSTEM_PROMPT`**: identidad (restaurante, sucursal, fecha de hoy, canal), reglas de negocio (precios solo de las herramientas, no cambiar precios, resumen antes de confirmar) y estilo para voz (frases cortas, sin listas ni emojis).
+- **13 herramientas** con esquema JSON: `consultar_menu`, `buscar_producto`, `ingredientes`, `agregar_producto`, `cambiar_cantidad`, `ver_pedido`, `guardar_datos_pedido`, `preparar_confirmacion`, `confirmar_pedido`, `preparar_reserva`, `confirmar_reserva`, `estado_pedido`, `terminar_llamada`. Cada una llama a los mismos métodos de `Herramientas` y del `Agente` de reglas.
+- **Garantías en el código, no en el prompt:** no hay herramienta que reciba un precio; `confirmar_pedido` y `confirmar_reserva` se rechazan si el resumen no se leyó en un turno anterior del cliente (`datos.resumen_en_turno`); `preparar_*` devuelve en `decir` el resumen exacto que se lee.
+- Si Claude confirma o cuelga, el turno termina sin otra llamada a la API (`FinDeTurno`) y el historial se cierra con un `tool_result` para que el siguiente turno sea válido.
+- Cada llamada a la API escribe en el log: modelo, `stop_reason`, tokens de entrada y salida, y herramientas usadas.
 
 ## Herramientas (`herramientas.py`)
 
@@ -90,16 +118,14 @@ agente_telefonico/
   interprete.py      texto → Intencion (reglas + coincidencia difusa de productos)
   herramientas.py    contratos de negocio (tabla anterior)
   conversacion.py    Agente: máquina de estados y redacción de respuestas
+  agente_ia.py       AgenteIA: system prompt, herramientas y llamada a la API de Claude
   notificaciones.py  notificar_cocina → señal Django (punto de extensión para la fase 6)
   views.py, urls.py  simulador en el navegador (/agente/simulador/)
   management/commands/purgar_conversaciones.py   política de retención
+  migrations/0003_mensajes_ia.py   historial de Claude en Llamada
 operativo/services.py  crear_orden(): creación transaccional reutilizable
-operativo/migrations/0009, 0010  mesa opcional, sucursal y relleno de sucursal desde la mesa
+panel/               panel en vivo, menú, conversaciones y cargar_demo
 ```
-
-Cambios en código existente: rutas de filtrado `mesa__sucursal__restaurante` → `sucursal__restaurante`
-(caja, cocina, operativo, reportes); plantillas muestran `orden.ubicacion` en vez de `Mesa N`;
-`CrearOrdenForm` sigue exigiendo mesa al mesero.
 
 ## Variables de entorno
 
@@ -112,6 +138,10 @@ Cambios en código existente: rutas de filtrado `mesa__sucursal__restaurante` �
 | `AGENTE_SESION_WHATSAPP_MIN` | 30 | minutos sin mensajes para cerrar una sesión de WhatsApp |
 | `AGENTE_VOZ` | Polly.Mia | voz de `<Say>` |
 | `AGENTE_IDIOMA_VOZ` | es-MX | idioma de `<Say>` y `<Gather>` |
+| `ANTHROPIC_API_KEY` | vacío | con valor responde Claude; vacío, el agente de reglas |
+| `AGENTE_IA_MODELO` | claude-haiku-5-5 | modelo de Claude |
+| `AGENTE_IA_ESFUERZO` | low | `output_config.effort` (low = respuesta rápida) |
+| `AGENTE_IA_TIMEOUT` | 20 | segundos máximos por llamada a la API |
 | `TWILIO_AUTH_TOKEN` | vacío | firma de los webhooks; sin él se rechazan |
 | `TWILIO_WEBHOOK_BASE` | vacío | URL pública, si difiere de la que recibe Django |
 
@@ -137,8 +167,10 @@ El reconocimiento de voz de Chrome envía el audio a los servidores de Google: n
 
 ## Pruebas
 
-`DATABASE_URL=sqlite:///... python manage.py test agente_telefonico` — 37 pruebas con la telefonía y el
-proveedor de IA simulados (no hay red). Cubren los 15 escenarios obligatorios:
+`.\.venv\Scripts\python manage.py test agente_telefonico` — **102 pruebas**, con la telefonía y la API de Claude
+simuladas (no hay red ni costo). `tests_ia.py` cubre el modo IA: system prompt y herramientas enviados, precio desde
+la base, historial persistente tras un reinicio, confirmación bloqueada en el mismo turno, respaldo ante error o
+rechazo de la API, error de una herramienta y colgar. Los 15 escenarios obligatorios:
 
 | # | Escenario | Prueba |
 |---|---|---|
@@ -160,9 +192,11 @@ proveedor de IA simulados (no hay red). Cubren los 15 escenarios obligatorios:
 
 ## Limitaciones conocidas
 
-- El intérprete se basa en reglas: entiende bien pedidos, cantidades, precios y confirmaciones, pero frases
-  muy libres pueden no entenderse ("No te entendí bien…"). La interfaz de `Agente` permite cambiarlo por un LLM
-  más adelante sin tocar las herramientas.
-- Los webhooks tienen pruebas automáticas con firmas simuladas. Falta probarlos con Twilio real.
-- Render Free se duerme sin tráfico y el webhook puede vencer mientras despierta (fase 8).
-- La pantalla de cocina todavía no se actualiza sola: hay que recargarla (fase 6).
+- El agente de reglas entiende bien pedidos, cantidades, precios y confirmaciones, pero frases muy libres pueden
+  no entenderse ("No te entendí bien…"). Con Claude activo eso se resuelve; las reglas quedan de respaldo.
+- El modo IA solo está probado con la API simulada hasta tener una API key válida (`sk-ant-api03-…`).
+- Si la key es inválida, la etiqueta del simulador igual dice «Responde Claude» (solo mira si la variable existe),
+  pero cada turno lo responde el agente de reglas.
+- Twilio (WhatsApp y llamadas) tiene pruebas con firmas simuladas; se decidió no conectarlo.
+- Render Free se duerme tras 15 minutos sin tráfico y la base SQLite se reinicia con la demo: hace falta un ping
+  cada 10 minutos.
