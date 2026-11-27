@@ -12,7 +12,7 @@ from django.utils.formats import date_format
 from operativo.models import Orden
 
 from .herramientas import Herramientas, ultimos_digitos
-from .interprete import interpretar
+from .interprete import MODALIDAD_AMBIGUA, interpretar
 from .models import Llamada, TurnoLlamada
 from .texto import (
     contiene,
@@ -377,6 +377,8 @@ class Agente:
             return self._siguiente_paso()
         if intencion.productos:
             return None
+        if contiene(intencion.normal, *MODALIDAD_AMBIGUA):
+            return Respuesta("¿Lo pasas a recoger o lo comes allá?")
         return Respuesta(PREGUNTA_MODALIDAD)
 
     def _en_direccion(self, intencion):

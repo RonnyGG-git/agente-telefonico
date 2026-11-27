@@ -466,3 +466,24 @@ class OfertaPendienteTests(AgenteTestCase):
         respuesta = self.decir(agente, "sí")
         self.assertEqual(self.items(agente), {})
         self.assertIn("Lo siento", respuesta.texto)
+
+
+class ModalidadTests(AgenteTestCase):
+    def hasta_modalidad(self):
+        agente = self.nueva_llamada(telefono="3001112233")
+        respuesta = self.decir(agente, "una hamburguesa doble", "no", "ronny")
+        self.assertIn("recoger", respuesta.texto)
+        return agente
+
+    def test_recojer_con_j_se_entiende_como_para_llevar(self):
+        agente = self.hasta_modalidad()
+        respuesta = self.decir(agente, "lo voy a recojer en el restaurante")
+        self.assertIn("para recoger en el restaurante", respuesta.texto)
+        self.assertEqual(agente.llamada.tipo_consumo, "PARA_LLEVAR")
+
+    def test_en_el_restaurante_a_secas_pide_aclarar(self):
+        agente = self.hasta_modalidad()
+        respuesta = self.decir(agente, "en el restaurante")
+        self.assertIn("¿Lo pasas a recoger o lo comes allá?", respuesta.texto)
+        respuesta = self.decir(agente, "lo como alla")
+        self.assertIn("para comer en el restaurante", respuesta.texto)

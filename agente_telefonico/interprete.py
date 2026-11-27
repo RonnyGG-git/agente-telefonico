@@ -38,11 +38,16 @@ SUBTOTAL = ("cuanto va", "cuanto llevo", "cuanto es", "subtotal", "total", "cuan
 INGREDIENTES = ("ingrediente", "ingredientes", "que trae", "que lleva", "que tiene", "de que es", "que contiene")
 ESTADO = ("estado", "como va mi pedido", "como va el pedido", "ya esta listo mi pedido", "mi pedido")
 OBSERVACION = ("observacion", "nota", "comentario", "bien asado", "bien asada", "termino medio", "aparte")
-PARA_LLEVAR = ("recoger", "recojo", "recogerlo", "recogerla", "paso por", "para llevar", "lo recojo", "voy por", "llevar")
+PARA_LLEVAR = (
+    "recoger", "recojo", "recogerlo", "recogerla", "paso por", "para llevar", "lo recojo", "voy por", "llevar",
+    "recojer", "recojerlo", "recojerla", "recogo", "lo recogo", "paso a recoger", "pasar por",
+)
 EN_LOCAL = (
     "comer alla", "comer aca", "comer aqui", "en el local", "comer en el restaurante", "alla mismo",
     "en el sitio", "comerlo alla", "comer en el local", "consumir alla", "consumir en el local",
+    "como alla", "lo como alla", "comer ahi", "comerlo aqui", "comerlo en el restaurante",
 )
+MODALIDAD_AMBIGUA = ("en el restaurante", "alla", "aca", "aqui", "en el restaurant")
 DOMICILIO = ("domicilio", "a domicilio", "me lo traen", "envio", "delivery", "a mi casa", "me lo mandan", "me lo envian")
 RESERVAR = (
     "reserva", "reservar", "reservacion", "reservame", "reservarme", "reservas", "apartar una mesa", "separar una mesa",
