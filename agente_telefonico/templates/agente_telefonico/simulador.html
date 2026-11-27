@@ -21,6 +21,7 @@
   <div>
     <span class="eyebrow">Agente telefónico</span>
     <h1>Simulador de llamadas</h1>
+    {% if modelo_ia %}<span class="badge badge-accent">Responde Claude · {{ modelo_ia }}</span>{% else %}<span class="badge">Responde el agente de reglas</span>{% endif %}
     <p>Prueba el agente desde el navegador con micrófono y altavoces, sin número telefónico. Los pedidos que confirmes se registran de verdad y llegan a cocina.</p>
   </div>
 </div>

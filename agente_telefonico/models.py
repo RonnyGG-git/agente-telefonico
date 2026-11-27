@@ -99,6 +99,7 @@ class Llamada(TimestampedModel):
     ultimo_mensaje = models.CharField(max_length=64, blank=True)
     finalizada_en = models.DateTimeField(null=True, blank=True)
     error = models.CharField(max_length=300, blank=True)
+    mensajes_ia = models.JSONField(default=list, blank=True)
 
     class Meta:
         ordering = ["-creado_en"]

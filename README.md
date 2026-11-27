@@ -37,6 +37,18 @@ Para empezar de cero antes de grabar:
 | **Conversaciones** (`/conversaciones/`) | La transcripción completa de cada llamada o chat. |
 | **Admin** (`/admin/`) | Productos, inventario, mesas, líneas telefónicas y todo lo demás. |
 
+## Modo IA con Claude (opcional)
+
+Si existe la variable `ANTHROPIC_API_KEY`, el agente responde con **Claude Haiku 5.5** (`agente_telefonico/agente_ia.py`). Si no existe, o si la API falla o rechaza la petición, responde el agente de reglas, así que nunca se queda mudo.
+
+- Cada turno es una llamada a `client.messages.create(...)` con el **system prompt** (`SYSTEM_PROMPT`), las **herramientas** (`HERRAMIENTAS`: menú, buscar producto, agregar, datos del cliente, confirmar, reservas, estado) y el historial de la conversación.
+- Claude no toca la base directamente: pide una herramienta, Django la ejecuta con las mismas funciones del agente de reglas y le devuelve el resultado.
+- **Persistente:** el historial con Claude se guarda en `Llamada.mensajes_ia`. Si el servidor se reinicia, la conversación sigue donde iba.
+- **Seguro:** no existe ninguna herramienta para poner precios, y `confirmar_pedido` se rechaza si el resumen no se leyó en un turno anterior.
+- En la consola (o en los logs de Render) cada llamada a la API deja una línea con el modelo, los tokens y las herramientas usadas.
+
+Para activarlo en local, poner `ANTHROPIC_API_KEY=sk-ant-…` en `.env`. En Render: **Environment → Add variable** con el mismo nombre.
+
 ## Cómo está organizado
 
 ```text

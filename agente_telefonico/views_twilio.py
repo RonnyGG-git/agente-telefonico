@@ -9,7 +9,8 @@ from django.views.decorators.http import require_POST
 from restaurantes.geo import leer_coordenadas
 
 from .canal_twilio import numero_limpio, twilio_requerido, twiml_mensaje, twiml_voz
-from .conversacion import Agente, iniciar_llamada
+from .agente_ia import crear_agente
+from .conversacion import iniciar_llamada
 from .interprete import SALUDOS
 from .models import LineaTelefonica, Llamada
 from .texto import normalizar
@@ -45,7 +46,7 @@ def voz_entrante(request):
         linea.sucursal, request.POST.get("CallSid", ""), canal=Llamada.CANAL_TELEFONO,
         telefono_origen=numero_limpio(request.POST.get("From")), linea=linea,
     )
-    return _responder_voz(Agente(llamada).iniciar())
+    return _responder_voz(crear_agente(llamada).iniciar())
 
 
 @_webhook
@@ -55,7 +56,7 @@ def voz_turno(request):
     ).first()
     if llamada is None:
         return twiml_voz("No encontré esta llamada. Por favor llámanos de nuevo.", finalizar=True)
-    return _responder_voz(Agente(llamada).procesar(request.POST.get("SpeechResult", "")[:MAX_CARACTERES]))
+    return _responder_voz(crear_agente(llamada).procesar(request.POST.get("SpeechResult", "")[:MAX_CARACTERES]))
 
 
 @_webhook
@@ -65,7 +66,7 @@ def voz_estado(request):
             identificador=request.POST.get("CallSid", ""), canal=Llamada.CANAL_TELEFONO
         ).first()
         if llamada is not None:
-            Agente(llamada).colgar()
+            crear_agente(llamada).colgar()
     return twiml_mensaje()
 
 
@@ -79,7 +80,7 @@ def _sesion_abierta(numero, linea):
     if sesion is None:
         return None
     if sesion.actualizado_en < timezone.now() - timedelta(minutes=settings.AGENTE_SESION_WHATSAPP_MIN):
-        Agente(sesion).colgar()
+        crear_agente(sesion).colgar()
         return None
     return sesion
 
@@ -109,7 +110,7 @@ def whatsapp(request):
             return twiml_mensaje()
         sesion.ultimo_mensaje = mensaje[:64]
         sesion.save(update_fields=["ultimo_mensaje", "actualizado_en"])
-        return twiml_mensaje(_texto_whatsapp(Agente(sesion).procesar(texto, ubicacion=ubicacion)))
+        return twiml_mensaje(_texto_whatsapp(crear_agente(sesion).procesar(texto, ubicacion=ubicacion)))
 
     sesion, creada = iniciar_llamada(
         linea.sucursal, f"wa-{mensaje}"[:64], canal=Llamada.CANAL_WHATSAPP, telefono_origen=numero, linea=linea
@@ -118,7 +119,7 @@ def whatsapp(request):
         return twiml_mensaje()
     sesion.ultimo_mensaje = mensaje[:64]
     sesion.save(update_fields=["ultimo_mensaje", "actualizado_en"])
-    agente = Agente(sesion)
+    agente = crear_agente(sesion)
     saludo = agente.iniciar()
     if saludo.finalizar or (not ubicacion and set(normalizar(texto).split()) <= SALUDOS):
         return twiml_mensaje(saludo.texto)

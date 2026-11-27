@@ -1,6 +1,7 @@
 import json
 import uuid
 
+from django.conf import settings
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_POST
@@ -10,7 +11,8 @@ from core.mixins import RoleRequiredMixin, rol_requerido
 from core.tenancy import filtrar
 from restaurantes.models import Sucursal
 
-from .conversacion import Agente, iniciar_llamada
+from .agente_ia import crear_agente, ia_activa
+from .conversacion import iniciar_llamada
 from .models import Llamada
 
 ROLES_AGENTE = ["ADMINISTRADOR"]
@@ -50,6 +52,7 @@ class SimuladorView(RoleRequiredMixin, TemplateView):
         contexto["sucursales"] = filtrar(
             Sucursal.objects.filter(activo=True).select_related("restaurante"), self.request, "restaurante"
         )
+        contexto["modelo_ia"] = settings.AGENTE_IA_MODELO if ia_activa() else ""
         return contexto
 
 
@@ -64,7 +67,7 @@ def demo_iniciar(request):
     llamada, _ = iniciar_llamada(
         sucursal, f"demo-{uuid.uuid4().hex}", canal=Llamada.CANAL_DEMO, telefono_origen=telefono
     )
-    return _respuesta(llamada, Agente(llamada).iniciar())
+    return _respuesta(llamada, crear_agente(llamada).iniciar())
 
 
 @require_POST
@@ -72,7 +75,7 @@ def demo_iniciar(request):
 def demo_turno(request, pk):
     llamada = _llamada_demo(request, pk)
     texto = str(_leer_json(request).get("texto", ""))[:MAX_CARACTERES_TURNO]
-    agente = Agente(llamada)
+    agente = crear_agente(llamada)
     respuesta = agente.procesar(texto)
     return _respuesta(agente.llamada, respuesta)
 
@@ -81,6 +84,6 @@ def demo_turno(request, pk):
 @rol_requerido(*ROLES_AGENTE)
 def demo_colgar(request, pk):
     llamada = _llamada_demo(request, pk)
-    Agente(llamada).colgar()
+    crear_agente(llamada).colgar()
     llamada.refresh_from_db()
     return JsonResponse({"llamada": llamada.pk, "estado": llamada.estado})

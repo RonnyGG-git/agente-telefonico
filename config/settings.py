@@ -110,6 +110,11 @@ AGENTE_SESION_WHATSAPP_MIN = int(os.environ.get("AGENTE_SESION_WHATSAPP_MIN", "3
 AGENTE_VOZ = os.environ.get("AGENTE_VOZ", "Polly.Mia")
 AGENTE_IDIOMA_VOZ = os.environ.get("AGENTE_IDIOMA_VOZ", "es-MX")
 
+ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
+AGENTE_IA_MODELO = os.environ.get("AGENTE_IA_MODELO", "claude-haiku-5-5")
+AGENTE_IA_ESFUERZO = os.environ.get("AGENTE_IA_ESFUERZO", "low")
+AGENTE_IA_TIMEOUT = float(os.environ.get("AGENTE_IA_TIMEOUT", "20"))
+
 TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN", "")
 TWILIO_WEBHOOK_BASE = os.environ.get("TWILIO_WEBHOOK_BASE", "").rstrip("/")
 TWILIO_NUMERO = os.environ.get("TWILIO_NUMERO", "")
