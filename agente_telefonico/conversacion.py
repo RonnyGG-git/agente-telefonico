@@ -34,6 +34,7 @@ MOTIVOS_NO_AGREGADO = {
     "NO_EXISTE": "no está en el menú",
     "CANTIDAD_INVALIDA": "no se puede pedir en esa cantidad; el máximo es 50 por producto",
 }
+CLAVES_OFERTA = ("ofrecido", "ofrecer_menu")
 AVISO_PRECIOS = "Los precios los calcula el sistema del restaurante y no puedo cambiarlos. "
 MAX_PRODUCTOS_LEIDOS = 8
 PREFIJO_NOMBRE = re.compile(r"^\s*(?:(?:me llamo|mi nombre es|a nombre de|soy|es|el|la)\s+)+", re.IGNORECASE)
@@ -200,6 +201,10 @@ class Agente:
         if self.llamada.silencios:
             self.llamada.silencios = 0
             self._guardar("silencios")
+
+        self._oferta = {c: self.llamada.pendiente.pop(c) for c in CLAVES_OFERTA if c in self.llamada.pendiente}
+        if self._oferta:
+            self._guardar("pendiente")
 
         prefijo = AVISO_PRECIOS if intencion.sospecha_precio else ""
 
@@ -470,6 +475,8 @@ class Agente:
         tipo = intencion.tipo
         if self.llamada.fase == Llamada.FASE_CONFIRMACION:
             self._ir_a(Llamada.FASE_PEDIDO)
+        if tipo in ("AFIRMAR", "AGREGAR") and not intencion.productos and getattr(self, "_oferta", None):
+            return self._aceptar_oferta(self._oferta)
         if tipo == "RESERVA":
             return self._iniciar_reserva(intencion)
         if tipo == "AGREGAR":
@@ -511,6 +518,7 @@ class Agente:
                 return Respuesta("Claro, ¿qué más te gustaría agregar? Si eso es todo, dime «eso es todo».")
             return Respuesta("¡Con gusto! ¿Qué te gustaría ordenar?")
         if intencion.no_encontrados:
+            self._ofrecer({"ofrecer_menu": True})
             return Respuesta(
                 f"No encontré «{intencion.no_encontrados[0]}» en nuestro menú. "
                 "¿Quieres que te diga qué tenemos disponible?"
@@ -518,6 +526,23 @@ class Agente:
         return Respuesta(
             "No te entendí bien. Puedes pedirme un plato del menú, preguntarme precios o decir «eso es todo» para terminar."
         )
+
+    def _ofrecer(self, oferta):
+        self.llamada.pendiente = oferta
+        self._guardar("pendiente")
+
+    def _ofrecer_producto(self, producto):
+        self._ofrecer({"ofrecido": {"id": producto["id"], "nombre": producto["nombre"]}})
+
+    def _aceptar_oferta(self, oferta):
+        if oferta.get("ofrecer_menu"):
+            return self._menu()
+        producto = oferta["ofrecido"]
+        resultado = self.herramientas.agregar_producto_borrador(producto["id"], 1)
+        if resultado["ok"]:
+            return Respuesta(f"Perfecto. Agregué {_cantidad_texto(1)} {producto['nombre']}. ¿Deseas agregar algo más?")
+        motivo = MOTIVOS_NO_AGREGADO.get(resultado["error"], "no se pudo agregar")
+        return Respuesta(f"Lo siento, {producto['nombre']} {motivo}. ¿Deseas algo más?")
 
     def _iniciar_reserva(self, intencion):
         if contiene(intencion.normal, "cancela", "cancelar", "cancelalo", "anula", "anular", "cambiar", "cambia"):
@@ -743,6 +768,8 @@ class Agente:
         for producto, _ in resueltos:
             estado = "" if producto["disponible"] else ", aunque ahora no está disponible"
             partes.append(f"{producto['nombre']} cuesta {formatear_pesos(producto['precio'])}{estado}")
+        if len(resueltos) == 1:
+            self._ofrecer_producto(resueltos[0][0])
         return Respuesta(f"{_lista(partes)}. ¿Te lo agrego?")
 
     def _ingredientes(self, intencion):
@@ -751,6 +778,8 @@ class Agente:
             return respuesta
         producto = resueltos[0][0]
         ingredientes = self.herramientas.ingredientes(producto["id"])
+        if ingredientes or producto["descripcion"]:
+            self._ofrecer_producto(producto)
         if ingredientes:
             return Respuesta(f"{producto['nombre']} lleva {_lista(ingredientes)}. ¿Te lo agrego?")
         if producto["descripcion"]:

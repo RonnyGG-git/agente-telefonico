@@ -431,3 +431,38 @@ class OrdenSinMesaTests(AgenteTestCase):
         orden.cambiar_estado(Orden.LISTA)
         self.assertEqual(Orden.objects.get().estado, Orden.LISTA)
         self.assertIn("Agente telefónico", str(orden))
+
+
+class OfertaPendienteTests(AgenteTestCase):
+    def test_si_agregalo_tras_el_precio_agrega_el_producto(self):
+        agente = self.nueva_llamada()
+        self.decir(agente, "¿cuánto cuesta la hamburguesa doble?")
+        respuesta = self.decir(agente, "si agregalo")
+        self.assertIn("Agregué 1 Hamburguesa doble", respuesta.texto)
+        self.assertEqual(self.items(agente), {self.doble.pk: 1})
+
+    def test_si_tras_los_ingredientes_agrega_el_producto(self):
+        agente = self.nueva_llamada()
+        self.decir(agente, "¿qué ingredientes tiene la hamburguesa clásica?")
+        self.decir(agente, "sí")
+        self.assertEqual(self.items(agente), {self.clasica.pk: 1})
+
+    def test_si_tras_no_encontrar_el_producto_lee_el_menu(self):
+        agente = self.nueva_llamada()
+        self.decir(agente, "sancocho")
+        respuesta = self.decir(agente, "si")
+        self.assertIn("Tenemos", respuesta.texto)
+        self.assertEqual(self.items(agente), {})
+
+    def test_la_oferta_se_olvida_si_el_cliente_cambia_de_tema(self):
+        agente = self.nueva_llamada()
+        self.decir(agente, "¿cuánto cuesta la hamburguesa doble?", "¿qué bebidas tienen?")
+        self.decir(agente, "sí")
+        self.assertEqual(self.items(agente), {})
+
+    def test_no_agrega_un_producto_ofrecido_que_no_esta_disponible(self):
+        agente = self.nueva_llamada()
+        self.decir(agente, "¿cuánto cuesta la malteada?")
+        respuesta = self.decir(agente, "sí")
+        self.assertEqual(self.items(agente), {})
+        self.assertIn("Lo siento", respuesta.texto)
