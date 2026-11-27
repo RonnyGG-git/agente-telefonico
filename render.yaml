@@ -9,11 +9,3 @@ services:
         generateValue: true
       - key: DEBUG
         value: "False"
-      - key: TWILIO_AUTH_TOKEN
-        sync: false
-      - key: TWILIO_NUMERO
-        sync: false
-      - key: TWILIO_WHATSAPP
-        value: "+14155238886"
-      - key: TWILIO_WEBHOOK_BASE
-        sync: false

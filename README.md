@@ -80,7 +80,8 @@ Cada petición de Twilio trae la cabecera `X-Twilio-Signature`; el agente la ver
 
 El repo trae `Dockerfile` y `render.yaml`. Al arrancar, el contenedor aplica las migraciones, carga la demo y levanta gunicorn. La base es SQLite dentro del contenedor: **cada reinicio o redeploy vuelve a dejar solo la demo** (es para demostración).
 
-1. Render → **New → Blueprint** → elegir este repo. Crea el servicio `agente-telefonico` (plan Free, Docker).
-2. Llenar las variables que pide: `TWILIO_AUTH_TOKEN`, `TWILIO_NUMERO` (con `+`) y `TWILIO_WEBHOOK_BASE` = `https://agente-telefonico-xxxx.onrender.com` (la URL que te da Render, sin barra final). Si la URL aún no se conoce, desplegar primero, copiarla y luego guardar la variable (redeploy automático).
-3. En Twilio, los mismos webhooks de la sección anterior pero con la URL de Render en vez de ngrok.
-4. **Mantenerlo despierto:** Render Free duerme el servicio tras 15 minutos sin visitas, y al despertar tarda unos 50 s (Twilio corta a los 15 s y además se reinicia la demo). En [cron-job.org](https://cron-job.org) o UptimeRobot crear un ping cada 10 minutos a `https://…onrender.com/entrar/`.
+1. Render → **New → Blueprint** → elegir este repo. Crea el servicio `agente-telefonico` (plan Free, Docker). No pide ninguna variable.
+2. Abrir la URL que da Render (`https://agente-telefonico-xxxx.onrender.com`) y entrar con **admin@demo.co / Demo12345**. Por HTTPS el micrófono del simulador funciona también desde el celular.
+3. **Mantenerlo despierto:** Render Free duerme el servicio tras 15 minutos sin visitas; al despertar tarda unos 50 s y la demo vuelve a empezar. En [cron-job.org](https://cron-job.org) o UptimeRobot crear un ping cada 10 minutos a `https://…onrender.com/entrar/`.
+
+Twilio es opcional: para conectarlo, agregar en Render `TWILIO_AUTH_TOKEN`, `TWILIO_NUMERO`, `TWILIO_WHATSAPP` y `TWILIO_WEBHOOK_BASE` (la URL de Render) y seguir la sección anterior con esa URL en vez de ngrok.
