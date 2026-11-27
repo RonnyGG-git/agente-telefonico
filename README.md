@@ -75,3 +75,12 @@ Se necesita una cuenta de Twilio, un número con voz y [ngrok](https://ngrok.com
 6. Llama a tu número o escribe al WhatsApp del sandbox. La conversación aparece en el panel.
 
 Cada petición de Twilio trae la cabecera `X-Twilio-Signature`; el agente la verifica con el `TWILIO_AUTH_TOKEN` y rechaza (403) cualquier petición que no venga de Twilio. Si ngrok cambia de dirección, actualiza `TWILIO_WEBHOOK_BASE` y los webhooks.
+
+## Desplegar en Render (funciona 24/7)
+
+El repo trae `Dockerfile` y `render.yaml`. Al arrancar, el contenedor aplica las migraciones, carga la demo y levanta gunicorn. La base es SQLite dentro del contenedor: **cada reinicio o redeploy vuelve a dejar solo la demo** (es para demostración).
+
+1. Render → **New → Blueprint** → elegir este repo. Crea el servicio `agente-telefonico` (plan Free, Docker).
+2. Llenar las variables que pide: `TWILIO_AUTH_TOKEN`, `TWILIO_NUMERO` (con `+`) y `TWILIO_WEBHOOK_BASE` = `https://agente-telefonico-xxxx.onrender.com` (la URL que te da Render, sin barra final). Si la URL aún no se conoce, desplegar primero, copiarla y luego guardar la variable (redeploy automático).
+3. En Twilio, los mismos webhooks de la sección anterior pero con la URL de Render en vez de ngrok.
+4. **Mantenerlo despierto:** Render Free duerme el servicio tras 15 minutos sin visitas, y al despertar tarda unos 50 s (Twilio corta a los 15 s y además se reinicia la demo). En [cron-job.org](https://cron-job.org) o UptimeRobot crear un ping cada 10 minutos a `https://…onrender.com/entrar/`.
